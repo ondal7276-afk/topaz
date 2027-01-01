@@ -1,6 +1,6 @@
 // 운영용 저장소: Supabase(로그인 + 공유 데이터베이스). 권한 검사는 데이터베이스의 RLS와 함수(schema.sql)가 합니다.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { isFamily } from './logic.js?v=80';
+import { isFamily } from './logic.js?v=81';
 
 const ok = ({ data, error }) => { if (error) throw new Error(korean(error.message)); return data; };
 function korean(m = '') {

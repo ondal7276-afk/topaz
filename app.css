@@ -316,3 +316,5 @@ dialog form { display: grid; gap: 12px; }
 #install { text-align: center; } #install img { border-radius: 18px; } #install h2 { margin: 10px 0 12px; font-size: 20px; } #install ol { margin: 0 0 12px; padding-left: 24px; text-align: left; font-size: 16px; line-height: 1.7; }
 img.gem { object-fit: cover; padding: 0; background: none; }
 .join summary { min-height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 700; cursor: pointer; list-style: none; } .join summary::-webkit-details-marker { display: none; } .join[open] summary { margin-bottom: 8px; }
+.pw-tip { padding: 12px 14px; border-radius: 12px; background: #fff3d6; font-size: 15px; line-height: 1.6; }
+.pw-msg { margin: -6px 0 0; font-size: 14px; font-weight: 700; color: #b93f2b; } .pw-msg.ok { color: #2b7a4b; } .pw-msg:empty { display: none; }

@@ -2,9 +2,9 @@ import {
   ROLES, STATUS, todayKST, addDays, weekday, lastSunday, age, isBirthday, yearRate,
   canEditClass, canSendNotice, canEditEvents, canChangeEvents, canPost, canChangePost, canSeeLedger, canWriteLedger, LEDGER_CATS, canManageDept, isFamily, noticeStats, isNoticeRead,
   weeklyRates, rateOn, longAbsent, byAttendance, attendanceOf, monthCount, pendingFor, noticeTargetsStudent, childIds,
-} from './logic.js?v=80';
-import { CONFIG } from './config.js?v=80';
-import { prepareBulletin } from './media.js?v=80';
+} from './logic.js?v=81';
+import { CONFIG } from './config.js?v=81';
+import { prepareBulletin } from './media.js?v=81';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -209,8 +209,9 @@ function loginView() {
         <form class="form" data-form="signup">
           <label>이름<input name="name" required maxlength="10" autocomplete="username" placeholder="실제 이름을 적어 주세요"></label>
           <label>맡은 반<select name="class_id" required><option value="">골라 주세요</option>${(window.__classes || []).map(c => `<option value="${c.id}">${esc(c.grade && c.name !== c.grade ? `${c.grade} ${c.name}` : c.name)}</option>`).join('')}<option value="none">맡은 반 없음</option></select></label>
-          <label>쓸 비밀번호 (6자 이상)<input name="password" type="password" required minlength="6" autocomplete="new-password"></label>
-          <label>비밀번호 한 번 더<input name="password2" type="password" required minlength="6" autocomplete="new-password"></label>
+          <div class="pw-tip"><b>비밀번호는 6자 이상</b>으로 새로 정해 주세요.<br>나만 아는 번호로, 잊지 않게 기억해 두세요.</div>
+          <label>비밀번호 정하기<input name="password" type="password" required minlength="6" autocomplete="new-password" placeholder="6자 이상" data-pw></label><p class="pw-msg" role="status"></p>
+          <label>비밀번호 한 번 더<input name="password2" type="password" required minlength="6" autocomplete="new-password" placeholder="똑같이 한 번 더" data-pw></label><p class="pw-msg" role="status"></p>
           <button class="btn primary">가입 신청</button>
           <p class="small muted center">총무님이 승인하면 바로 쓸 수 있어요</p>
         </form></details>`}
@@ -1033,6 +1034,15 @@ document.addEventListener('change', e => {
   if (a === 'att-date') { ui.date = e.target.value || today; render(); }
 });
 
+// 가입할 때 비밀번호 글자 수와 두 칸이 같은지 바로 알려 줌
+document.addEventListener('input', e => {
+  if (!e.target.matches?.('[data-pw]')) return;
+  const f = e.target.form, [m1, m2] = f.querySelectorAll('.pw-msg'), a = f.password.value, b = f.password2.value;
+  const say = (el, ok, t) => { el.textContent = t; el.classList.toggle('ok', ok); };
+  say(m1, a.length >= 6, !a ? '' : a.length < 6 ? `${6 - a.length}자 더 적어 주세요` : '✓ 좋아요');
+  say(m2, a === b, !b ? '' : a === b ? '✓ 두 칸이 같아요' : '위에 적은 비밀번호와 달라요');
+});
+
 document.addEventListener('submit', async e => {
   const f = e.target; const kind = f.dataset?.form;
   if (!kind) return;
@@ -1063,8 +1073,8 @@ async function enablePush() {
 
 /* ---------- 시작 ---------- */
 async function boot() {
-  const mod = CONFIG.mode === 'supabase' ? await import('./store-supabase.js?v=80') : await import('./store-local.js?v=80');
-  store = CONFIG.mode === 'supabase' ? await mod.createSupabaseStore(CONFIG) : mod.createLocalStore((await import('./roster.js?v=80').catch(() => null))?.ROSTER, (await import('./private-seed.js?v=80').catch(() => null)));
+  const mod = CONFIG.mode === 'supabase' ? await import('./store-supabase.js?v=81') : await import('./store-local.js?v=81');
+  store = CONFIG.mode === 'supabase' ? await mod.createSupabaseStore(CONFIG) : mod.createLocalStore((await import('./roster.js?v=81').catch(() => null))?.ROSTER, (await import('./private-seed.js?v=81').catch(() => null)));
   const pub = store.publicInfo ? await store.publicInfo() : null;
   if (store.mode === 'demo') {
     window.__demoUsers = await store.demoUsers();
