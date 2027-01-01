@@ -2,9 +2,10 @@ import {
   ROLES, STATUS, todayKST, addDays, weekday, lastSunday, age, isBirthday, yearRate,
   canEditClass, canSendNotice, canEditEvents, canChangeEvents, canPost, canChangePost, canSeeLedger, canWriteLedger, LEDGER_CATS, canManageDept, isFamily, noticeStats, isNoticeRead,
   weeklyRates, rateOn, longAbsent, byAttendance, attendanceOf, monthCount, pendingFor, noticeTargetsStudent, childIds,
-} from './logic.js?v=83';
-import { CONFIG } from './config.js?v=83';
-import { prepareBulletin } from './media.js?v=83';
+} from './logic.js?v=84';
+import { settle, settleWorkbook } from './xlsx.js?v=84';
+import { CONFIG } from './config.js?v=84';
+import { prepareBulletin } from './media.js?v=84';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -126,7 +127,7 @@ function render() {
   longIds = new Set(longAbsent(data, ui.dept).map(s => s.id));
   if (u.status !== 'approved') { app.innerHTML = pendingView(); return; }
   const { p, arg } = route();
-  const views = { home: isFamily(u) ? familyHome : staffHome, attendance: attendanceView, students: arg ? () => studentDetail(arg) : attendanceView, notices: noticesView, events: eventsView, bulletin: isFamily(u) ? familyHome : bulletinView, worship: isFamily(u) ? familyHome : worshipView, money: canSeeLedger(u, ui.dept) ? moneyView : staffHome, child: childView, me: meView, approvals: approvalsView, alerts: alertsView };
+  const views = { home: isFamily(u) ? familyHome : staffHome, attendance: attendanceView, students: arg ? () => studentDetail(arg) : attendanceView, notices: noticesView, events: eventsView, bulletin: isFamily(u) ? familyHome : bulletinView, worship: isFamily(u) ? familyHome : worshipView, money: canSeeLedger(u, ui.dept) ? (arg === 'settle' ? settleView : moneyView) : staffHome, child: childView, me: meView, approvals: approvalsView, alerts: alertsView };
   const view = views[p] || views.home;
   const unread = data.notifications.filter(n => !n.read_at).length;
   const roleLabel = ROLES[u.role];
@@ -461,10 +462,41 @@ function moneyView() {
     ${years.length > 1 ? `<div class="chips">${years.map(y => `<button class="chip ${y === year ? 'on' : ''}" data-act="money-year" data-id="${y}">${y}년</button>`).join('')}</div>` : ''}
     <section class="card money-sum"><small>${year}년 잔액</small><b class="${i - o < 0 ? 'minus' : ''}">${won(i - o)}</b>
       <div class="inout"><span>수입 <b>${won(i)}</b></span><span>지출 <b>${won(o)}</b></span></div></section>
+    <a class="btn outline full settle-go" href="#money/settle">${ic('doc', 'inline')} 월별 결산표 · 엑셀</a>
     ${can ? `<div class="row gap two-btn"><button class="btn outline" data-act="money-new" data-v="in">${ic('plus', 'inline')} 수입 적기</button><button class="btn primary" data-act="money-new" data-v="out">${ic('plus', 'inline')} 지출 적기</button></div>` : ''}
     ${months.map(m => { const ms = rows.filter(x => x.date.startsWith(m)); return `<h3 class="month">${Number(m.slice(5))}월 <span class="muted small">수입 ${won(sumOf(ms, 'in'))} · 지출 ${won(sumOf(ms, 'out'))}</span></h3>
       <section class="card tight">${ms.map(x => `<${can ? 'button' : 'div'} class="lrow" ${can ? `data-act="money-edit" data-id="${x.id}"` : ''}><span class="ld">${Number(x.date.slice(5, 7))}/${Number(x.date.slice(8))}</span><span class="lt"><b>${esc(x.detail || x.category)}</b>${x.detail ? `<small>${esc(x.category)}</small>` : ''}</span><span class="la"><b class="${x.kind}">${x.kind === 'in' ? '+' : '−'}${x.amount.toLocaleString('ko-KR')}</b><small>잔액 ${x.bal.toLocaleString('ko-KR').replace('-', '−')}</small></span></${can ? 'button' : 'div'}>`).join('')}</section>`; }).join('') || '<p class="empty">아직 적은 내역이 없어요</p>'}
     ${list.length ? `<section class="card"><div class="card-h">${ic('chart')}<h3>항목별 합계</h3></div>${catList('수입', 'in', i)}${catList('지출', 'out', o)}</section>` : ''}`;
+}
+/** 월별 결산표: 고른 달의 이월금·항목별 수입과 지출·남은 돈. 엑셀로도 받음 */
+function settleMonths() {
+  return [...new Set([today.slice(0, 7), ...(data.ledger || []).filter(x => x.dept_id === ui.dept).map(x => x.date.slice(0, 7))])].sort().reverse();
+}
+function settleNow() {
+  const ms = settleMonths(), ym = ms.includes(ui.ym) ? ui.ym : ms[0];
+  ui.ym = ym; return settle(ledgerOf(ym.slice(0, 4)), ym.slice(0, 4), Number(ym.slice(5)), LEDGER_CATS);
+}
+function settleView() {
+  const s = settleNow(), line = ([c, n]) => `<div><dt>${esc(c)}</dt><dd>${won(n)}</dd></div>`, some = a => a.filter(([, n]) => n);
+  const first = s.month === 1;
+  return `<div class="subnav"><a href="#money" class="back">${ic('back')}회계</a><b>월별 결산표</b><span></span></div>
+    <label class="settle-pick">결산할 달<select data-act="settle-month">${settleMonths().map(m => `<option value="${m}" ${m === ui.ym ? 'selected' : ''}>${m.slice(0, 4)}년 ${Number(m.slice(5))}월</option>`).join('')}</select></label>
+    <section class="card settle"><h3>${s.year}년 ${s.month}월 결산</h3>
+      <dl class="cats"><div><dt>지난달 이월금</dt><dd>${won(s.carry)}</dd></div></dl>
+      ${first ? '<p class="small muted">작년에서 넘어온 돈은 수입 적기에서 ‘전년이월금’으로 적어 주세요.</p>' : ''}
+      <h4>수입</h4><dl class="cats">${some(s.ins).map(line).join('') || '<div><dt class="muted">없음</dt><dd>0원</dd></div>'}<div class="tot"><dt>수입 합계</dt><dd>${won(s.inn)}</dd></div></dl>
+      <h4>지출</h4><dl class="cats">${some(s.outs).map(line).join('') || '<div><dt class="muted">없음</dt><dd>0원</dd></div>'}<div class="tot"><dt>지출 합계</dt><dd>${won(s.out)}</dd></div></dl>
+      <div class="settle-left"><span>남은 돈<small>${s.month === 12 ? '한 해 마감 잔액' : '다음 달 이월금'}</small></span><b class="${s.left < 0 ? 'minus' : ''}">${won(s.left)}</b></div></section>
+    <button class="btn primary full" data-act="settle-xlsx">${ic('doc', 'inline')} 엑셀로 받기</button>
+    <p class="small muted center">엑셀에는 이 달 결산과 날짜별 내역, ${s.year}년 월별 정산표가 함께 들어가요.</p>`;
+}
+async function settleXlsx() {
+  const s = settleNow(), name = `토파즈 ${s.year}년 ${s.month}월 결산.xlsx`;
+  const blob = settleWorkbook(s, `${data.church.name} ${deptName(ui.dept)}`, me().name), file = new File([blob], name, { type: blob.type });
+  // 아이폰은 내려받기 대신 공유 창에서 '파일에 저장'이나 카카오톡을 고름
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') throw e; } return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  toast('엑셀 파일을 받았어요. 내 파일의 다운로드 폴더에 있어요');
 }
 function moneyModal(kind, x = {}) {
   const name = kind === 'in' ? '수입' : '지출';
@@ -999,6 +1031,7 @@ document.addEventListener('click', async e => {
     case 'view-media': openViewer(id, Number(v)); break;
     case 'money-year': ui.year = id; render(); break;
     case 'money-new': moneyModal(v); break;
+    case 'settle-xlsx': try { await settleXlsx(); } catch (e) { toast('엑셀을 만들지 못했어요. 다시 눌러 주세요.'); console.error(e); } break;
     case 'money-edit': { const x = data.ledger.find(y => y.id === id); moneyModal(x.kind, x); break; }
     case 'new-board': boardModal(); break;
     case 'edit-board': boardModal(data.events.find(x => x.id === id)); break;
@@ -1042,6 +1075,7 @@ document.addEventListener('input', e => {
 
 document.addEventListener('change', e => {
   const a = e.target.dataset?.act;
+  if (a === 'settle-month') { ui.ym = e.target.value; render(); }
   if (a === 'att-date') { ui.date = e.target.value || null; render(); }
 });
 
@@ -1084,8 +1118,8 @@ async function enablePush() {
 
 /* ---------- 시작 ---------- */
 async function boot() {
-  const mod = CONFIG.mode === 'supabase' ? await import('./store-supabase.js?v=83') : await import('./store-local.js?v=83');
-  store = CONFIG.mode === 'supabase' ? await mod.createSupabaseStore(CONFIG) : mod.createLocalStore((await import('./roster.js?v=83').catch(() => null))?.ROSTER, (await import('./private-seed.js?v=83').catch(() => null)));
+  const mod = CONFIG.mode === 'supabase' ? await import('./store-supabase.js?v=84') : await import('./store-local.js?v=84');
+  store = CONFIG.mode === 'supabase' ? await mod.createSupabaseStore(CONFIG) : mod.createLocalStore((await import('./roster.js?v=84').catch(() => null))?.ROSTER, (await import('./private-seed.js?v=84').catch(() => null)));
   const pub = store.publicInfo ? await store.publicInfo() : null;
   if (store.mode === 'demo') {
     window.__demoUsers = await store.demoUsers();

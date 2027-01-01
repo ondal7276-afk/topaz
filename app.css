@@ -318,3 +318,8 @@ img.gem { object-fit: cover; padding: 0; background: none; }
 .join summary { min-height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 700; cursor: pointer; list-style: none; } .join summary::-webkit-details-marker { display: none; } .join[open] summary { margin-bottom: 8px; }
 .pw-tip { padding: 12px 14px; border-radius: 12px; background: #fff3d6; font-size: 15px; line-height: 1.6; }
 .pw-msg { margin: -6px 0 0; font-size: 14px; font-weight: 700; color: #b93f2b; } .pw-msg.ok { color: #2b7a4b; } .pw-msg:empty { display: none; }
+/* 월별 결산표 */
+.settle-go { margin-bottom: 10px; text-decoration: none; }
+.settle-pick { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; font-weight: 700; } .settle-pick select { flex: 1; min-height: 48px; padding: 0 12px; border: 1px solid #eadfd8; border-radius: 12px; background: #fff; font-size: 16px; font-weight: 700; }
+.settle h4 { margin: 16px 0 4px; } .settle .tot { font-weight: 800; border-top: 1px solid var(--line, #eadfd8); padding-top: 6px; }
+.settle-left { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding: 14px; border-radius: 14px; background: #fff3d6; font-weight: 700; } .settle-left small { display: block; font-weight: 400; } .settle-left b { font-size: 21px; } .settle-left .minus { color: #b93f2b; }
