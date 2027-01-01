@@ -2,9 +2,9 @@ import {
   ROLES, STATUS, todayKST, addDays, weekday, lastSunday, age, isBirthday, yearRate,
   canEditClass, canSendNotice, canEditEvents, canChangeEvents, canPost, canChangePost, canSeeLedger, canWriteLedger, LEDGER_CATS, canManageDept, isFamily, noticeStats, isNoticeRead,
   weeklyRates, rateOn, longAbsent, byAttendance, attendanceOf, monthCount, pendingFor, noticeTargetsStudent, childIds,
-} from './logic.js?v=81';
-import { CONFIG } from './config.js?v=81';
-import { prepareBulletin } from './media.js?v=81';
+} from './logic.js?v=82';
+import { CONFIG } from './config.js?v=82';
+import { prepareBulletin } from './media.js?v=82';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -166,7 +166,7 @@ function coverView() {
     <div class="cover-word">
       <p class="cover-year">2027</p>
       <p class="cover-motto">말씀이 삶이 되는 토파즈</p>
-      <blockquote>그러나 너는 배우고 확신한 일에 거하라<br>네가 뉘게서 배운 것을 알며<cite>디모데후서 3:14</cite></blockquote>
+      <blockquote>그러나 너는 배우고 확신한 일에 거하라<br>너는 네가 누구에게서 배운 것을 알며<cite>디모데후서 3:14</cite></blockquote>
     </div>
     <button class="cover-enter" data-act="enter">들어가기</button>${canInstall() ? '<button class="cover-install" data-act="install">휴대폰에 설치하기</button>' : ''}
     <svg class="cover-wave" viewBox="0 0 512 200" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" opacity=".4" d="M0 40Q130 -4 262 24T512 10V200H0Z"/><path fill="#eef8ff" d="M0 66Q150 34 290 54T512 50V200H0Z"/></svg>
@@ -1073,8 +1073,8 @@ async function enablePush() {
 
 /* ---------- 시작 ---------- */
 async function boot() {
-  const mod = CONFIG.mode === 'supabase' ? await import('./store-supabase.js?v=81') : await import('./store-local.js?v=81');
-  store = CONFIG.mode === 'supabase' ? await mod.createSupabaseStore(CONFIG) : mod.createLocalStore((await import('./roster.js?v=81').catch(() => null))?.ROSTER, (await import('./private-seed.js?v=81').catch(() => null)));
+  const mod = CONFIG.mode === 'supabase' ? await import('./store-supabase.js?v=82') : await import('./store-local.js?v=82');
+  store = CONFIG.mode === 'supabase' ? await mod.createSupabaseStore(CONFIG) : mod.createLocalStore((await import('./roster.js?v=82').catch(() => null))?.ROSTER, (await import('./private-seed.js?v=82').catch(() => null)));
   const pub = store.publicInfo ? await store.publicInfo() : null;
   if (store.mode === 'demo') {
     window.__demoUsers = await store.demoUsers();
