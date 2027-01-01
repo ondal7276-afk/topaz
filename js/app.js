@@ -2,9 +2,9 @@ import {
   ROLES, STATUS, todayKST, addDays, weekday, lastSunday, age, isBirthday, yearRate,
   canEditClass, canSendNotice, canEditEvents, canChangeEvents, canPost, canChangePost, canSeeLedger, canWriteLedger, LEDGER_CATS, canManageDept, isFamily, noticeStats, isNoticeRead,
   weeklyRates, rateOn, longAbsent, byAttendance, attendanceOf, monthCount, pendingFor, noticeTargetsStudent, childIds,
-} from './logic.js?v=79';
-import { CONFIG } from './config.js?v=79';
-import { prepareBulletin } from './media.js?v=79';
+} from './logic.js?v=80';
+import { CONFIG } from './config.js?v=80';
+import { prepareBulletin } from './media.js?v=80';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -108,6 +108,7 @@ function render() {
   const app = $('#app');
   const cover = showCover();
   document.body.classList.toggle('on-cover', cover);
+  document.querySelector('meta[name=theme-color]').content = cover ? '#1f74cc' : '#fff8f3';
   if (cover) { app.innerHTML = coverView(); return; }
   ui.entered = true;   // 다른 화면에서 새로고침한 뒤 대시보드를 눌러도 표지가 다시 뜨지 않게
   if (!data) { app.innerHTML = loginView(); return; }
@@ -158,11 +159,9 @@ const showCover = () => !ui.entered && ['', '#', '#home'].includes(location.hash
 
 function coverView() {
   return `<section class="cover">
-    <svg class="cover-gem" viewBox="0 0 240 220" aria-hidden="true">
-      <path fill="#ffe3a6" d="M62 14h116l-26 58H88z"/>
-      <path fill="#ffd078" d="M62 14 88 72H10z"/><path fill="#f9b04e" d="M178 14l52 58h-78z"/>
-      <path fill="#ffc15f" d="M10 72h78l32 138z"/><path fill="#ffedc4" d="M88 72h64l-32 138z"/><path fill="#ee9136" d="M152 72h78L120 210z"/>
-    </svg>
+    <div class="cover-top"><i class="cover-halo" aria-hidden="true"></i><svg class="cover-art" viewBox="30 104 444 284" role="img" aria-label="Topaz"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffbe3d"/></linearGradient></defs>
+      <rect x="82" y="118" width="44" height="218" rx="16" fill="url(#cg)"/><rect x="44" y="172" width="120" height="42" rx="16" fill="url(#cg)"/>
+      <path transform="translate(163.14 338) scale(0.13628 -0.13628)" d="M281 -17Q234 -17 187.5 1.5Q141 20 103.0 54.0Q65 88 43.0 135.5Q21 183 21 241Q21 295 41.0 341.5Q61 388 97.0 424.0Q133 460 179.5 480.5Q226 501 279 501Q351 501 409.5 466.5Q468 432 503.0 373.0Q538 314 538 242Q538 181 515.5 133.5Q493 86 455.5 52.0Q418 18 372.5 0.5Q327 -17 281 -17ZM279 134Q303 134 328.0 146.0Q353 158 370.0 182.0Q387 206 387 243Q387 275 373.0 299.0Q359 323 334.5 336.5Q310 350 278 350Q248 350 224.5 336.0Q201 322 186.5 297.5Q172 273 172 242Q172 206 188.5 181.5Q205 157 230.0 145.5Q255 134 279 134Z" fill="#fff"/><path transform="translate(239.32 338) scale(0.13628 -0.13628)" d="M303 0Q254 0 216.5 19.5Q179 39 154.5 72.5Q130 106 117.5 150.0Q105 194 106 245Q106 294 119.0 338.5Q132 383 156.5 417.5Q181 452 217.5 471.5Q254 491 303 491Q347 491 388.5 471.0Q430 451 462.0 416.5Q494 382 512.5 337.0Q531 292 531 242Q531 192 512.5 147.5Q494 103 462.0 70.0Q430 37 389.0 18.5Q348 0 303 0ZM110 -216Q74 -216 58.5 -205.5Q43 -195 39.5 -178.5Q36 -162 36 -143V416Q36 436 39.0 452.5Q42 469 57.5 480.0Q73 491 109 491Q140 491 158.5 482.0Q177 473 185 454V-142Q186 -161 182.0 -178.0Q178 -195 162.5 -205.5Q147 -216 110 -216ZM282 141Q310 141 332.0 154.5Q354 168 367.5 191.0Q381 214 381 242Q381 271 368.0 293.5Q355 316 333.0 329.0Q311 342 283 342Q256 342 233.5 328.5Q211 315 198.5 292.5Q186 270 186 242Q186 214 199.0 191.0Q212 168 234.0 154.5Q256 141 282 141Z" fill="#fff"/><path transform="translate(314.55 338) scale(0.13628 -0.13628)" d="M449 -8Q412 -8 394.5 5.0Q377 18 377 37L387 54Q381 44 364.0 29.5Q347 15 320.0 3.5Q293 -8 253 -8Q207 -8 165.5 12.0Q124 32 92.0 67.5Q60 103 41.5 148.0Q23 193 23 243Q23 292 41.5 336.5Q60 381 92.5 415.5Q125 450 166.0 470.0Q207 490 253 490Q290 490 316.0 479.5Q342 469 359.5 455.0Q377 441 386 428L378 442Q377 466 394.5 478.5Q412 491 450 491Q486 491 501.5 480.0Q517 469 520.5 451.0Q524 433 524 413V68Q524 49 520.5 31.0Q517 13 501.5 2.5Q486 -8 449 -8ZM275 141Q301 141 322.5 154.5Q344 168 356.5 191.0Q369 214 369 242Q369 271 356.0 293.5Q343 316 321.0 329.5Q299 343 273 343Q244 343 221.5 329.0Q199 315 185.5 292.0Q172 269 172 240Q172 213 185.5 190.5Q199 168 222.5 154.5Q246 141 275 141Z" fill="#fff"/><path transform="translate(391.27 338) scale(0.13628 -0.13628)" d="M96 -9Q65 -9 43.5 12.5Q22 34 22 66Q22 81 27.5 95.0Q33 109 45 120L271 341H119Q100 341 82.5 344.5Q65 348 54.0 364.0Q43 380 43 416Q43 453 54.0 468.5Q65 484 82.5 487.5Q100 491 119 491H432Q464 491 485.0 470.0Q506 449 506 417Q506 401 500.5 387.0Q495 373 485 364L263 142H444Q464 142 481.0 138.0Q498 134 508.5 118.0Q519 102 519 65Q519 29 508.0 13.0Q497 -3 480.0 -6.0Q463 -9 443 -9Z" fill="#fff"/></svg></div>
     <div class="cover-name"><h1>토파즈</h1><p>낙원교회 청소년교회</p></div>
     <div class="cover-word">
       <p class="cover-year">2027</p>
@@ -170,6 +169,7 @@ function coverView() {
       <blockquote>그러나 너는 배우고 확신한 일에 거하라<br>네가 뉘게서 배운 것을 알며<cite>디모데후서 3:14</cite></blockquote>
     </div>
     <button class="cover-enter" data-act="enter">들어가기</button>${canInstall() ? '<button class="cover-install" data-act="install">휴대폰에 설치하기</button>' : ''}
+    <svg class="cover-wave" viewBox="0 0 512 200" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" opacity=".4" d="M0 40Q130 -4 262 24T512 10V200H0Z"/><path fill="#eef8ff" d="M0 66Q150 34 290 54T512 50V200H0Z"/></svg>
   </section>`;
 }
 
@@ -1063,8 +1063,8 @@ async function enablePush() {
 
 /* ---------- 시작 ---------- */
 async function boot() {
-  const mod = CONFIG.mode === 'supabase' ? await import('./store-supabase.js?v=79') : await import('./store-local.js?v=79');
-  store = CONFIG.mode === 'supabase' ? await mod.createSupabaseStore(CONFIG) : mod.createLocalStore((await import('./roster.js?v=79').catch(() => null))?.ROSTER, (await import('./private-seed.js?v=79').catch(() => null)));
+  const mod = CONFIG.mode === 'supabase' ? await import('./store-supabase.js?v=80') : await import('./store-local.js?v=80');
+  store = CONFIG.mode === 'supabase' ? await mod.createSupabaseStore(CONFIG) : mod.createLocalStore((await import('./roster.js?v=80').catch(() => null))?.ROSTER, (await import('./private-seed.js?v=80').catch(() => null)));
   const pub = store.publicInfo ? await store.publicInfo() : null;
   if (store.mode === 'demo') {
     window.__demoUsers = await store.demoUsers();

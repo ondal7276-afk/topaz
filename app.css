@@ -213,19 +213,22 @@ dialog form { display: grid; gap: 12px; }
 
 /* 표지 */
 .on-cover #app { padding-bottom: 0; }
-.cover { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: calc(40px + env(safe-area-inset-top)) 28px calc(36px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #c94a35 0%, #d9614a 55%, #e0714f 100%); color: #fff; text-align: center; }
-.cover-gem { width: min(40vw, 165px); margin-top: auto; }
-.cover-name { margin: 24px 0 0; }
-.cover-name h1 { font-size: 56px; line-height: 1.1; letter-spacing: 4px; margin-right: -4px; font-weight: 800; }
+.cover { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: calc(40px + env(safe-area-inset-top)) 28px calc(36px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #1f74cc 0%, #2b82d6 50%, #6bbcf0 100%); color: #fff; text-align: center; position: relative; overflow: hidden; isolation: isolate; }
+.cover-top { position: relative; width: min(78vw, 310px); margin-top: auto; }
+.cover-art { width: 100%; display: block; }
+.cover-halo { position: absolute; z-index: -1; left: 16.7%; top: 40%; width: 250px; height: 250px; margin: -125px 0 0 -125px; border-radius: 50%; background: radial-gradient(circle, #ffffff30 0 42%, #ffffff18 43% 70%, transparent 71%); }
+.cover-wave { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; width: 100%; height: 190px; }
+.cover-name { margin: 14px 0 0; }
+.cover-name h1 { font-size: 40px; line-height: 1.1; letter-spacing: 4px; margin-right: -4px; font-weight: 800; }
 .cover-name p { margin-top: 8px; font-size: 17px; }
-.cover-word { margin: 44px 0 auto; padding-bottom: 32px; }
-.cover-motto { font-size: 25px; font-weight: 700; line-height: 1.35; color: #ffedc4; word-break: keep-all; }
+.cover-word { margin: 44px 0 auto; padding-bottom: 60px; }
+.cover-motto { font-size: 25px; font-weight: 700; line-height: 1.35; color: #fff3c9; word-break: keep-all; }
 .cover-word blockquote { margin: 18px 0 0; font-size: 17px; line-height: 1.7; word-break: keep-all; }
 .cover-word cite { display: block; margin-top: 8px; font-size: 15px; font-style: normal; }
-.cover-enter { width: 100%; min-height: 58px; border-radius: 18px; background: #fffdfb; color: #b93f2b; font-size: 18px; font-weight: 700; }
-.cover-enter:active { background: #fde9e3; }
-.cover-enter:focus-visible { outline: 3px solid #ffe3a6; outline-offset: 3px; }
-.cover-year { font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: 5px; margin: 0 -5px 12px 0; color: #ffd078; }
+.cover-enter { width: 100%; min-height: 58px; border-radius: 18px; background: #ffcf4d; color: #123f78; font-size: 18px; font-weight: 700; }
+.cover-enter:active { background: #f5bf34; }
+.cover-enter:focus-visible { outline: 3px solid #123f78; outline-offset: 3px; }
+.cover-year { font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: 5px; margin: 0 -5px 12px 0; color: #ffdb70; }
 .cover-word { margin-top: 36px; }
 .who-row .chip small { font-size: 12px; color: var(--muted); }
 .bars[hidden] { display: none; }
@@ -309,7 +312,7 @@ dialog form { display: grid; gap: 12px; }
 .sticky-save .grow { flex: 1; }
 .cname { min-height: 36px; margin: -2px 0 6px; }
 /* 휴대폰에 설치 */
-.cover-install { min-height: 44px; margin-top: 8px; color: #fff; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; }
+.cover-install { min-height: 44px; margin-top: 8px; color: #1a5596; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; }
 #install { text-align: center; } #install img { border-radius: 18px; } #install h2 { margin: 10px 0 12px; font-size: 20px; } #install ol { margin: 0 0 12px; padding-left: 24px; text-align: left; font-size: 16px; line-height: 1.7; }
 img.gem { object-fit: cover; padding: 0; background: none; }
 .join summary { min-height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 700; cursor: pointer; list-style: none; } .join summary::-webkit-details-marker { display: none; } .join[open] summary { margin-bottom: 8px; }
