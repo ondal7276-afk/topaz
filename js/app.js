@@ -2,10 +2,10 @@ import {
   ROLES, STATUS, todayKST, addDays, weekday, lastSunday, age, isBirthday, yearRate,
   canEditClass, canSendNotice, canEditEvents, canChangeEvents, canPost, canChangePost, canSeeLedger, canWriteLedger, LEDGER_CATS, canManageDept, isFamily, noticeStats, isNoticeRead,
   weeklyRates, rateOn, longAbsent, byAttendance, attendanceOf, monthCount, pendingFor, noticeTargetsStudent, childIds,
-} from './logic.js?v=84';
-import { settle, settleWorkbook } from './xlsx.js?v=84';
-import { CONFIG } from './config.js?v=84';
-import { prepareBulletin } from './media.js?v=84';
+} from './logic.js?v=85';
+import { settle, settleWorkbook } from './xlsx.js?v=85';
+import { CONFIG } from './config.js?v=85';
+import { prepareBulletin } from './media.js?v=85';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -441,26 +441,29 @@ function openViewer(postId, index) {
 const won = n => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('ko-KR') + '원';
 const ledgerOf = year => (data.ledger || []).filter(x => x.dept_id === ui.dept && x.date.startsWith(year))
   .sort((a, b) => a.date.localeCompare(b.date) || (a.created_at || '').localeCompare(b.created_at || ''));
+// 그해 1월 1일 전까지 남은 돈. 해가 바뀌어도 잔액이 저절로 이어짐
+const carryTo = year => (data.ledger || []).filter(x => x.dept_id === ui.dept && x.date < year).reduce((n, x) => n + (x.kind === 'in' ? x.amount : -x.amount), 0);
 const sumOf = (list, kind) => list.filter(x => x.kind === kind).reduce((n, x) => n + x.amount, 0);
 function moneyCard() {
-  const year = today.slice(0, 4), list = ledgerOf(year), i = sumOf(list, 'in'), o = sumOf(list, 'out');
+  const year = today.slice(0, 4), list = ledgerOf(year), i = sumOf(list, 'in'), o = sumOf(list, 'out'), carry = carryTo(year);
   return `<section class="card">
       <div class="card-h">${ic('won')}<h3>회계 <span class="muted small">${year}년</span></h3><a class="pill" href="#money">자세히</a></div>
-      <a class="money3" href="#money"><div><small>수입</small><b>${won(i)}</b></div><div><small>지출</small><b>${won(o)}</b></div><div class="bal"><small>잔액</small><b>${won(i - o)}</b></div></a>
+      <a class="money3" href="#money"><div><small>수입</small><b>${won(i)}</b></div><div><small>지출</small><b>${won(o)}</b></div><div class="bal"><small>잔액</small><b>${won(carry + i - o)}</b></div></a>
     </section>`;
 }
 function moneyView() {
   const u = me(), can = canWriteLedger(u, ui.dept), now = today.slice(0, 4);
   const years = [...new Set([now, ...(data.ledger || []).filter(x => x.dept_id === ui.dept).map(x => x.date.slice(0, 4))])].sort().reverse();
   const year = years.includes(ui.year) ? ui.year : now;
-  const list = ledgerOf(year), i = sumOf(list, 'in'), o = sumOf(list, 'out');
-  let run = 0; const rows = list.map(x => ({ ...x, bal: (run += x.kind === 'in' ? x.amount : -x.amount) })).reverse();
+  const list = ledgerOf(year), i = sumOf(list, 'in'), o = sumOf(list, 'out'), carry = carryTo(year), left = carry + i - o;
+  let run = carry; const rows = list.map(x => ({ ...x, bal: (run += x.kind === 'in' ? x.amount : -x.amount) })).reverse();
   const months = [...new Set(rows.map(x => x.date.slice(0, 7)))];
   const cats = kind => LEDGER_CATS[kind].map(c => [c, sumOf(list.filter(x => x.category === c), kind)]).filter(([, n]) => n);
   const catList = (title, kind, total) => (total ? `<h4>${title}</h4><dl class="cats">${cats(kind).map(([c, n]) => `<div><dt>${esc(c)}</dt><dd>${won(n)}</dd></div>`).join('')}</dl>` : '');
   return `<section class="head"><div><h2>회계</h2><p class="muted small">총무만 볼 수 있어요</p></div></section>
     ${years.length > 1 ? `<div class="chips">${years.map(y => `<button class="chip ${y === year ? 'on' : ''}" data-act="money-year" data-id="${y}">${y}년</button>`).join('')}</div>` : ''}
-    <section class="card money-sum"><small>${year}년 잔액</small><b class="${i - o < 0 ? 'minus' : ''}">${won(i - o)}</b>
+    <section class="card money-sum"><small>${year}년 잔액</small><b class="${left < 0 ? 'minus' : ''}">${won(left)}</b>
+      ${carry ? `<p class="small muted carry">${Number(year) - 1}년에서 넘어온 돈 ${won(carry)} 포함</p>` : ''}
       <div class="inout"><span>수입 <b>${won(i)}</b></span><span>지출 <b>${won(o)}</b></span></div></section>
     <a class="btn outline full settle-go" href="#money/settle">${ic('doc', 'inline')} 월별 결산표 · 엑셀</a>
     ${can ? `<div class="row gap two-btn"><button class="btn outline" data-act="money-new" data-v="in">${ic('plus', 'inline')} 수입 적기</button><button class="btn primary" data-act="money-new" data-v="out">${ic('plus', 'inline')} 지출 적기</button></div>` : ''}
@@ -474,19 +477,17 @@ function settleMonths() {
 }
 function settleNow() {
   const ms = settleMonths(), ym = ms.includes(ui.ym) ? ui.ym : ms[0];
-  ui.ym = ym; return settle(ledgerOf(ym.slice(0, 4)), ym.slice(0, 4), Number(ym.slice(5)), LEDGER_CATS);
+  ui.ym = ym; return settle((data.ledger || []).filter(x => x.dept_id === ui.dept).sort((a, b) => a.date.localeCompare(b.date) || (a.created_at || '').localeCompare(b.created_at || '')), ym.slice(0, 4), Number(ym.slice(5)), LEDGER_CATS);
 }
 function settleView() {
   const s = settleNow(), line = ([c, n]) => `<div><dt>${esc(c)}</dt><dd>${won(n)}</dd></div>`, some = a => a.filter(([, n]) => n);
-  const first = s.month === 1;
   return `<div class="subnav"><a href="#money" class="back">${ic('back')}회계</a><b>월별 결산표</b><span></span></div>
     <label class="settle-pick">결산할 달<select data-act="settle-month">${settleMonths().map(m => `<option value="${m}" ${m === ui.ym ? 'selected' : ''}>${m.slice(0, 4)}년 ${Number(m.slice(5))}월</option>`).join('')}</select></label>
     <section class="card settle"><h3>${s.year}년 ${s.month}월 결산</h3>
-      <dl class="cats"><div><dt>지난달 이월금</dt><dd>${won(s.carry)}</dd></div></dl>
-      ${first ? '<p class="small muted">작년에서 넘어온 돈은 수입 적기에서 ‘전년이월금’으로 적어 주세요.</p>' : ''}
+      <dl class="cats"><div><dt>${s.month === 1 ? '작년 이월금' : '지난달 이월금'}</dt><dd>${won(s.carry)}</dd></div></dl>
       <h4>수입</h4><dl class="cats">${some(s.ins).map(line).join('') || '<div><dt class="muted">없음</dt><dd>0원</dd></div>'}<div class="tot"><dt>수입 합계</dt><dd>${won(s.inn)}</dd></div></dl>
       <h4>지출</h4><dl class="cats">${some(s.outs).map(line).join('') || '<div><dt class="muted">없음</dt><dd>0원</dd></div>'}<div class="tot"><dt>지출 합계</dt><dd>${won(s.out)}</dd></div></dl>
-      <div class="settle-left"><span>남은 돈<small>${s.month === 12 ? '한 해 마감 잔액' : '다음 달 이월금'}</small></span><b class="${s.left < 0 ? 'minus' : ''}">${won(s.left)}</b></div></section>
+      <div class="settle-left"><span>남은 돈<small>${s.month === 12 ? '내년 이월금' : '다음 달 이월금'}</small></span><b class="${s.left < 0 ? 'minus' : ''}">${won(s.left)}</b></div></section>
     <button class="btn primary full" data-act="settle-xlsx">${ic('doc', 'inline')} 엑셀로 받기</button>
     <p class="small muted center">엑셀에는 이 달 결산과 날짜별 내역, ${s.year}년 월별 정산표가 함께 들어가요.</p>`;
 }
@@ -1118,8 +1119,8 @@ async function enablePush() {
 
 /* ---------- 시작 ---------- */
 async function boot() {
-  const mod = CONFIG.mode === 'supabase' ? await import('./store-supabase.js?v=84') : await import('./store-local.js?v=84');
-  store = CONFIG.mode === 'supabase' ? await mod.createSupabaseStore(CONFIG) : mod.createLocalStore((await import('./roster.js?v=84').catch(() => null))?.ROSTER, (await import('./private-seed.js?v=84').catch(() => null)));
+  const mod = CONFIG.mode === 'supabase' ? await import('./store-supabase.js?v=85') : await import('./store-local.js?v=85');
+  store = CONFIG.mode === 'supabase' ? await mod.createSupabaseStore(CONFIG) : mod.createLocalStore((await import('./roster.js?v=85').catch(() => null))?.ROSTER, (await import('./private-seed.js?v=85').catch(() => null)));
   const pub = store.publicInfo ? await store.publicInfo() : null;
   if (store.mode === 'demo') {
     window.__demoUsers = await store.demoUsers();

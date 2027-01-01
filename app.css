@@ -323,3 +323,4 @@ img.gem { object-fit: cover; padding: 0; background: none; }
 .settle-pick { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; font-weight: 700; } .settle-pick select { flex: 1; min-height: 48px; padding: 0 12px; border: 1px solid #eadfd8; border-radius: 12px; background: #fff; font-size: 16px; font-weight: 700; }
 .settle h4 { margin: 16px 0 4px; } .settle .tot { font-weight: 800; border-top: 1px solid var(--line, #eadfd8); padding-top: 6px; }
 .settle-left { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding: 14px; border-radius: 14px; background: #fff3d6; font-weight: 700; } .settle-left small { display: block; font-weight: 400; } .settle-left b { font-size: 21px; } .settle-left .minus { color: #b93f2b; }
+.carry { margin: 4px 0 0; }

@@ -53,15 +53,16 @@ export function workbook(sheets) {
   ]);
 }
 
-/** 한 달 결산과 한 해 월별 정산을 계산. list: 그해 수입·지출 전체 */
+/** 한 달 결산과 한 해 월별 정산을 계산. list: 지금까지의 수입·지출 전체(작년 것도 이월금 계산에 씀) */
 export function settle(list, year, month, cats) {
   const ym = m => `${year}-${String(m).padStart(2, '0')}`;
   const sum = (a, kind, c) => a.filter(x => x.kind === kind && (c == null || x.category === c)).reduce((n, x) => n + x.amount, 0);
-  const names = kind => [...new Set([...cats[kind], ...list.filter(x => x.kind === kind).map(x => x.category)])];
+  const names = kind => [...new Set([...cats[kind], ...list.filter(x => x.kind === kind && x.date.startsWith(String(year))).map(x => x.category)])];
+  const old = list.filter(x => x.date < String(year)), prior = sum(old, 'in') - sum(old, 'out');
   const before = list.filter(x => x.date < ym(month)), now = list.filter(x => x.date.startsWith(ym(month)));
   const carry = sum(before, 'in') - sum(before, 'out'), inn = sum(now, 'in'), out = sum(now, 'out');
   const by = (a, kind) => names(kind).map(c => [c, sum(a, kind, c)]);
-  return { year, month, carry, inn, out, left: carry + inn - out, ins: by(now, 'in'), outs: by(now, 'out'), rows: now,
+  return { year, month, carry, prior, inn, out, left: carry + inn - out, ins: by(now, 'in'), outs: by(now, 'out'), rows: now,
     grid: Object.fromEntries(['in', 'out'].map(k => [k, names(k).map(c => [c, Array.from({ length: 12 }, (_, i) => sum(list.filter(x => x.date.startsWith(ym(i + 1))), k, c))])])) };
 }
 
@@ -71,13 +72,13 @@ export function settleWorkbook(s, org, by) {
   const rows = [title(`${s.year}년 ${s.month}월 회계 결산`, 6), { h: 20, cells: [[`${org} · 총무 ${by}`, S.sub]] }, { h: 10 }], merges = ['A1:F1', 'A2:F2'];
   const pair = (a, av, b, bv, t = S.text, m = S.money) => { rows.push({ cells: [[a, t], ['', t], [av, m], [b, t], ['', t], [bv, m]] }); merges.push(`A${rows.length}:B${rows.length}`, `D${rows.length}:E${rows.length}`); };
   pair('수입 항목', '금액', '지출 항목', '금액', S.head, S.head);
-  const left = [['지난달 이월금', s.carry], ...s.ins], from = rows.length + 1, n = Math.max(left.length, s.outs.length);
+  const carryName = s.month === 1 ? '작년 이월금' : '지난달 이월금', left = [[carryName, s.carry], ...s.ins], from = rows.length + 1, n = Math.max(left.length, s.outs.length);
   for (let i = 0; i < n; i++) pair(left[i]?.[0] ?? '', left[i]?.[1] ?? '', s.outs[i]?.[0] ?? '', s.outs[i]?.[1] ?? '');
   const to = rows.length, tot = to + 1;
   pair('합계', { f: `SUM(C${from}:C${to})`, v: s.carry + s.inn }, '합계', { f: `SUM(F${from}:F${to})`, v: s.out }, S.sumText, S.sumMoney);
-  rows.push({ h: 26, cells: [['남은 돈 (다음 달 이월금)', S.balText], ...Array(4).fill(['', S.balText]), [{ f: `C${tot}-F${tot}`, v: s.left }, S.balMoney]] }); merges.push(`A${rows.length}:E${rows.length}`);
+  rows.push({ h: 26, cells: [[`남은 돈 (${s.month === 12 ? '내년' : '다음 달'} 이월금)`, S.balText], ...Array(4).fill(['', S.balText]), [{ f: `C${tot}-F${tot}`, v: s.left }, S.balMoney]] }); merges.push(`A${rows.length}:E${rows.length}`);
   rows.push({ h: 16 }, { cells: ['날짜', '항목', '내용', '수입', '지출', '잔액'].map(x => [x, S.head]) });
-  rows.push({ cells: [['', S.center], ['', S.text], ['지난달 이월금', S.text], ['', S.money], ['', S.money], [{ f: `C${from}`, v: s.carry }, S.money]] });
+  rows.push({ cells: [['', S.center], ['', S.text], [carryName, S.text], ['', S.money], ['', S.money], [{ f: `C${from}`, v: s.carry }, S.money]] });
   const d0 = rows.length + 1; let run = s.carry;
   for (const x of s.rows) {
     const r = rows.length + 1; run += x.kind === 'in' ? x.amount : -x.amount;
@@ -86,15 +87,15 @@ export function settleWorkbook(s, org, by) {
   const d1 = rows.length, has = d1 >= d0;
   rows.push({ cells: [['합계', S.sumText], ['', S.sumText], ['', S.sumText], [has ? { f: `SUM(D${d0}:D${d1})`, v: s.inn } : 0, S.sumMoney], [has ? { f: `SUM(E${d0}:E${d1})`, v: s.out } : 0, S.sumMoney], [{ f: `F${d1}`, v: run }, S.sumMoney]] }); merges.push(`A${rows.length}:C${rows.length}`);
   // 2장: 한 해 월별 정산
-  const y = [title(`${s.year}년 월별 정산`, 14), { h: 20, cells: [[`${org} · 총무 ${by}`, S.sub]] }, { h: 10 }, { cells: [['항목', S.head], ...Array.from({ length: 12 }, (_, i) => [`${i + 1}월`, S.head]), ['한 해 합계', S.head]] }], sums = {};
+  const y = [title(`${s.year}년 월별 정산`, 14), { h: 20, cells: [[`${org} · 총무 ${by}`, S.sub]] }, { h: 10 }, { cells: [['작년 이월금', S.balText], [s.prior, S.balMoney]] }, { h: 10 }, { cells: [['항목', S.head], ...Array.from({ length: 12 }, (_, i) => [`${i + 1}월`, S.head]), ['한 해 합계', S.head]] }], sums = {};
   for (const [k, name] of [['in', '수입'], ['out', '지출']]) {
     const a = y.length + 1;
     for (const [c, v] of s.grid[k]) { const r = y.length + 1; y.push({ cells: [[c, S.text], ...v.map(n => [n, S.money]), [{ f: `SUM(B${r}:M${r})`, v: v.reduce((p, q) => p + q, 0) }, S.money]] }); }
     const b = y.length, t = Array.from({ length: 13 }, (_, i) => s.grid[k].reduce((n, [, v]) => n + (i < 12 ? v[i] : v.reduce((p, q) => p + q, 0)), 0));
     y.push({ cells: [[`${name} 합계`, S.sumText], ...t.map((v, i) => [{ f: `SUM(${col(i + 1)}${a}:${col(i + 1)}${b})`, v }, S.sumMoney])] }); sums[k] = [y.length, t];
   }
-  let bal = 0; const [ri, ti] = sums.in, [ro, to2] = sums.out, rb = y.length + 1;
-  y.push({ h: 26, cells: [['남은 돈', S.balText], ...Array.from({ length: 13 }, (_, i) => { const c = col(i + 1); if (i < 12) bal += ti[i] - to2[i]; return [{ f: i === 12 ? `N${ri}-N${ro}` : `${i ? `${col(i)}${rb}+` : ''}${c}${ri}-${c}${ro}`, v: bal }, S.balMoney]; })] });
+  let bal = s.prior; const [ri, ti] = sums.in, [ro, to2] = sums.out, rb = y.length + 1;
+  y.push({ h: 26, cells: [['남은 돈', S.balText], ...Array.from({ length: 13 }, (_, i) => { const c = col(i + 1); if (i < 12) bal += ti[i] - to2[i]; return [{ f: i === 12 ? `B4+N${ri}-N${ro}` : `${i ? `${col(i)}${rb}+` : 'B4+'}${c}${ri}-${c}${ro}`, v: bal }, S.balMoney]; })] });
   return workbook([
     { name: `${s.month}월 결산`, rows, merges, widths: [10, 16, 26, 15, 15, 15] },
     { name: `${s.year}년 월별 정산`, rows: y, merges: ['A1:N1', 'A2:N2'], widths: [20, ...Array(12).fill(11.5), 13.5], wide: true },
