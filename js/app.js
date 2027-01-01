@@ -2,9 +2,9 @@ import {
   ROLES, STATUS, todayKST, addDays, weekday, lastSunday, age, isBirthday, yearRate,
   canEditClass, canSendNotice, canEditEvents, canChangeEvents, canPost, canChangePost, canSeeLedger, canWriteLedger, LEDGER_CATS, canManageDept, isFamily, noticeStats, isNoticeRead,
   weeklyRates, rateOn, longAbsent, byAttendance, attendanceOf, monthCount, pendingFor, noticeTargetsStudent, childIds,
-} from './logic.js?v=82';
-import { CONFIG } from './config.js?v=82';
-import { prepareBulletin } from './media.js?v=82';
+} from './logic.js?v=83';
+import { CONFIG } from './config.js?v=83';
+import { prepareBulletin } from './media.js?v=83';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -39,7 +39,10 @@ const ICON = {
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
-let store, data = null, today = todayKST();
+let store, data = null, today = todayKST(), loadedAt = 0;
+// 앱으로 출석을 시작하는 첫 주일. 그 전에는 지난 주일 대신 이 날을 보여 줌
+const FIRST_SUNDAY = '2027-01-03';
+const attDay = () => (lastSunday(today) < FIRST_SUNDAY ? FIRST_SUNDAY : lastSunday(today));
 let longIds = new Set();
 const ui = { dept: null, cls: null, date: null, q: '', drafts: {}, guests: {}, child: null, openNotice: null };
 
@@ -78,8 +81,9 @@ async function act(fn, ok) {
 }
 
 async function reload() {
-  today = todayKST();
-  data = await store.load();
+  // 앱을 켜 둔 채 날이 바뀌면 출석 날짜도 새로 정함
+  if (today !== todayKST()) { today = todayKST(); ui.date = null; }
+  data = await store.load(); loadedAt = Date.now();
   if (store.mode === 'demo' && !data) window.__demoUsers = await store.demoUsers();
   if (data) {
     const u = me();
@@ -94,6 +98,12 @@ async function reload() {
   }
   render();
 }
+
+// 다른 앱을 보다 돌아오면 새 내용과 날짜로 바꿈. 적는 중이거나 창이 열려 있으면 그대로 둠
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !store || !data || document.querySelector('dialog[open]') || document.activeElement?.matches('input:not([type=checkbox]), textarea, select')) return;
+  if (today !== todayKST() || Date.now() - loadedAt > 60000) reload().catch(() => {});
+});
 
 /* ---------- routing ---------- */
 function route() { const [p, arg] = (location.hash.slice(1) || 'home').split('/'); return { p, arg }; }
@@ -236,8 +246,7 @@ function pendingView() {
 function staffHome() {
   const u = me();
   const classes = deptClasses();
-  const sun = lastSunday(today);
-  const checkDay = today === sun ? today : sun;
+  const checkDay = attDay();
   const doneIds = new Set(data.sessions.filter(s => s.date === checkDay).map(s => s.class_id));
   // 학생이 없는 반(예: 미디어)은 출석 체크 대상에서 뺌
   const myClasses = (u.role === 'teacher' ? classes.filter(c => c.id === u.class_id) : classes).filter(c => data.students.some(s => s.class_id === c.id));
@@ -260,7 +269,7 @@ function staffHome() {
     const a = sum(prev), b = sum(checkDay);
     return `<b>${sign(b.all - a.all)}명</b><small>지난주 대비<br>${sign(pct(b) - pct(a))}%p${both.length < myClasses.length ? `<br>${both.length}개 반 비교` : ''}</small>`;
   };
-  const weeks = weeklyRates(data, ui.dept, today);
+  const weeks = weeklyRates(data, ui.dept, today).filter(w => w.date >= FIRST_SUNDAY);
   const max = Math.max(1, ...weeks.map(w => w.rate));
   const upcoming = data.events.filter(e => e.dept_id === ui.dept && isSchedule(e) && endOf(e) >= today && e.date <= addDays(today, 90)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
   return `
@@ -270,7 +279,7 @@ function staffHome() {
       <p class="muted small">${esc(label(u))} · ${u.role === 'teacher' ? esc(clsName(u.class_id)) + ' 교사' : ROLES[u.role]}</p>
       <p class="loc">${ic('pin')}${esc(deptName(ui.dept))}${u.role === 'teacher' ? ' · ' + esc(clsName(u.class_id)) : ' · 부서 전체'}</p>
     </section>
-    ${myClasses.length && done < myClasses.length && canEditClass(u, myClasses[0]) ? `<a class="banner" href="#attendance">${ic('clock')}<div><b>출석이 아직 남았어요 (${done}/${myClasses.length} 완료)</b><small>반별로 출석·결석을 체크해 주세요.</small></div></a>` : ''}
+    ${checkDay > today ? `<div class="banner">${ic('clock')}<div><b>첫 출석 체크는 ${fmtDate(checkDay)}이에요</b><small>그날부터 저장할 수 있어요.</small></div></div>` : myClasses.length && done < myClasses.length && canEditClass(u, myClasses[0]) ? `<a class="banner" href="#attendance">${ic('clock')}<div><b>출석이 아직 남았어요 (${done}/${myClasses.length} 완료)</b><small>반별로 출석·결석을 체크해 주세요.</small></div></a>` : ''}
     <div class="stats">
       <a class="stat wide" href="#attendance">${ic('check', 'tone-red')}<div>${done
         ? `<b>출석 ${rate.came + extra}명 <span class="sep">·</span> 결석 ${absentNow}명</b> <span class="enrolled">재적 ${enrolled}명</span>` : `<b>출석 체크 전</b> <span class="enrolled">재적 ${enrolled}명</span>`}
@@ -575,7 +584,8 @@ function guestCard(editable) {
 
 function attendanceView() {
   const u = me();
-  ui.date ||= lastSunday(today);
+  ui.date ||= attDay();
+  const soon = ui.date > today;  // 아직 오지 않은 첫 주일: 명단만 보고 저장은 그날부터
   // 다른 반 출석도 볼 수 있게 (체크·저장은 자기 반만)
   const classes = deptClasses().filter(c => data.students.some(st => st.class_id === c.id) || c.id === u.class_id);
   if (!classes.some(c => c.id === ui.cls)) ui.cls = (u.role === 'teacher' && classes.some(c => c.id === u.class_id)) ? u.class_id : classes[0]?.id;
@@ -589,8 +599,8 @@ function attendanceView() {
   const saved = !ui.long && data.sessions.find(s => s.class_id === ui.cls && s.date === ui.date);
   return `
     <section class="head">
-      <div><h2>오늘의 출석 체크 ${ic('check', 'inline')}</h2>
-      <p class="muted small"><input type="date" class="date" value="${ui.date}" data-act="att-date" max="${today}"> · ${editable ? (ui.long ? '출석·결석을 누르고 저장하세요' : '체크 안 하면 결석으로 저장돼요') : '보기 전용이에요'}</p></div>
+      <div><h2>출석 체크 ${ic('check', 'inline')}</h2>
+      <p class="muted small"><input type="date" class="date" value="${ui.date}" data-act="att-date" min="${FIRST_SUNDAY}" max="${attDay() > today ? attDay() : today}"> · ${editable ? (ui.long ? '출석·결석을 누르고 저장하세요' : '체크 안 하면 결석으로 저장돼요') : '보기 전용이에요'}</p></div>
     </section>
     ${gradeChips(classes)}
     ${!ui.long && canEditClass(u, cls(ui.cls)) ? `<button class="link small cname" data-act="edit-class">${ic('feather', 'inline')} ${/ 반$/.test(cls(ui.cls).name) || cls(ui.cls).name === cls(ui.cls).grade ? '반 이름 적기' : '반 이름 고치기'}</button>` : ''}
@@ -611,7 +621,7 @@ function attendanceView() {
     }).join('') || `<p class="empty">${ui.long ? '장기결석자가 없어요 👏' : ui.q ? '이 칸에는 없어요.' : '아직 등록된 학생이 없어요.'}</p>`}
     ${others.length ? `<section class="card others"><h3>다른 칸에서 찾은 학생</h3>${others.map(s => `<div class="srow">${avatar(s.name)}<div class="nm"><b>${esc(s.name)}</b><small class="muted">${esc(cls(s.class_id)?.grade)}${longIds.has(s.id) ? ' · 장기결석자' : ''}</small><a class="card-link" href="#students/${s.id}" data-act="open-card" data-id="${s.id}" aria-label="${esc(s.name)} 교적 보기">교적</a></div></div>`).join('')}</section>` : ''}
     ${ui.long || ui.q ? '' : guestCard(editable)}
-    ${editable && (all.length || !ui.long) ? `<div class="sticky-save"><button class="btn primary full" data-act="att-save">출석 저장</button></div>` : ''}`;
+    ${editable && (all.length || !ui.long) ? `<div class="sticky-save"><button class="btn primary full" data-act="att-save" ${soon ? 'disabled' : ''}>${soon ? `${fmtDate(ui.date)}부터 저장할 수 있어요` : '출석 저장'}</button></div>` : ''}`;
 }
 
 /** 학년 칩 → 그 학년의 반 칩 */
@@ -928,6 +938,7 @@ document.addEventListener('click', async e => {
     case 'att-set': { const d = getDraft(); d[id] = { ...d[id], status: d[id]?.status === v ? '' : v }; render(); break; }
     case 'all-present': { const d = getDraft(); attStudents().map(s => s.id).forEach(k => { if (!d[k].status) d[k] = { ...d[k], status: 'present' }; }); render(); break; }
     case 'att-save': {
+      if (ui.date > today) { toast('아직 그날이 아니에요'); break; }
       if (ui.long) {
         // 장기결석자는 재적이 아니므로 결석은 'excused'로 저장해 결석 수와 출석률에서 뺌.
         // 표시를 바꾼 학생만 자기 반 출석으로 저장. 반 전체 출석을 마친 것으로는 치지 않음
@@ -1031,7 +1042,7 @@ document.addEventListener('input', e => {
 
 document.addEventListener('change', e => {
   const a = e.target.dataset?.act;
-  if (a === 'att-date') { ui.date = e.target.value || today; render(); }
+  if (a === 'att-date') { ui.date = e.target.value || null; render(); }
 });
 
 // 가입할 때 비밀번호 글자 수와 두 칸이 같은지 바로 알려 줌
@@ -1073,8 +1084,8 @@ async function enablePush() {
 
 /* ---------- 시작 ---------- */
 async function boot() {
-  const mod = CONFIG.mode === 'supabase' ? await import('./store-supabase.js?v=82') : await import('./store-local.js?v=82');
-  store = CONFIG.mode === 'supabase' ? await mod.createSupabaseStore(CONFIG) : mod.createLocalStore((await import('./roster.js?v=82').catch(() => null))?.ROSTER, (await import('./private-seed.js?v=82').catch(() => null)));
+  const mod = CONFIG.mode === 'supabase' ? await import('./store-supabase.js?v=83') : await import('./store-local.js?v=83');
+  store = CONFIG.mode === 'supabase' ? await mod.createSupabaseStore(CONFIG) : mod.createLocalStore((await import('./roster.js?v=83').catch(() => null))?.ROSTER, (await import('./private-seed.js?v=83').catch(() => null)));
   const pub = store.publicInfo ? await store.publicInfo() : null;
   if (store.mode === 'demo') {
     window.__demoUsers = await store.demoUsers();
